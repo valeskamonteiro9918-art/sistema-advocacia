@@ -21,7 +21,7 @@ const CTX: Record<Area, Ctx> = {
 const abre = (c: Ctx, lado: 'aut' | 'reu', texto: string) =>
   `${c.ender}\n\nProcesso nº: [NÚMERO DO PROCESSO]\n${c.partes}\n\n[NOME DO CLIENTE], já qualificado(a) nos autos do processo em epígrafe, ${lado === 'aut' ? c.aut : c.reu}, por sua advogada que esta subscreve, vem, respeitosamente, perante Vossa Excelência, ${texto}`;
 
-const FECHO = '\n\nTermos em que pede deferimento.\nSerra/ES, [DATA].\n\nDra. Valeska Monteiro\nOAB/ES 41.715';
+const FECHO = '\n\nTermos em que pede deferimento.\nSerra/ES, [DATA].\n\nVALESKA MONTEIRO\nOAB/ES 41.715';
 
 type Peca = { chave: string; areas: Area[]; andamento: (c: Ctx) => string; peca: (c: Ctx) => string; quando: (c: Ctx) => string; corpo: (c: Ctx) => string };
 
@@ -378,7 +378,7 @@ Processo nº: [NÚMERO DO PROCESSO]
 Termos em que pede deferimento.
 Serra/ES, [DATA].
 
-Dra. Valeska Monteiro
+VALESKA MONTEIRO
 OAB/ES 41.715
 
 --------------------------------------------------
@@ -417,7 +417,7 @@ c) majorar os honorários advocatícios na fase recursal (art. 85, §11, do CPC)
 
 Serra/ES, [DATA].
 
-Dra. Valeska Monteiro
+VALESKA MONTEIRO
 OAB/ES 41.715`
   },
   {
@@ -470,7 +470,7 @@ Processo nº: [NÚMERO DO PROCESSO]
 Termos em que pede deferimento.
 Serra/ES, [DATA].
 
-Dra. Valeska Monteiro
+VALESKA MONTEIRO
 OAB/ES 41.715
 
 --------------------------------------------------
@@ -506,7 +506,7 @@ Requer o conhecimento e o provimento do recurso para reformar a sentença nos ca
 
 Serra/ES, [DATA].
 
-Dra. Valeska Monteiro
+VALESKA MONTEIRO
 OAB/ES 41.715`
   },
 
