@@ -121,7 +121,7 @@ type Props = {
 };
 
 export default function FinanceModule({ PALETTE, entries, setEntries, processes, clients, officeSettings, notify, promptInstallments, openClientFinance }: Props) {
-  const [tab, setTab] = useState<'resumo' | 'lancamentos' | 'relatorios' | 'mais'>(() => { try { const v = sessionStorage.getItem('vm-fin-tab'); return (['resumo', 'lancamentos', 'relatorios', 'mais'].includes(v || '') ? v : 'resumo') as any; } catch { return 'resumo'; } });
+  const [tab, setTab] = useState<'resumo' | 'clientes' | 'lancamentos' | 'relatorios' | 'mais'>(() => { try { const v = sessionStorage.getItem('vm-fin-tab'); return (['resumo', 'clientes', 'lancamentos', 'relatorios', 'mais'].includes(v || '') ? v : 'resumo') as any; } catch { return 'resumo'; } });
   useEffect(() => { try { sessionStorage.setItem('vm-fin-tab', tab); } catch { /* sem armazenamento */ } }, [tab]);
   const [adv, setAdv] = useState<null | 'honorarios' | 'custas' | 'alvaras'>(null);
   const [isEntryOpen, setIsEntryOpen] = useState(false);
@@ -154,6 +154,24 @@ export default function FinanceModule({ PALETTE, entries, setEntries, processes,
 
   const summary = useMemo(() => financeSummary(entries, today), [entries, today]);
   const flow = useMemo(() => cashflow(entries, today), [entries, today]);
+  const [clientQuery, setClientQuery] = useState('');
+  const contas = useMemo(() => {
+    const map = new Map<string, any>();
+    entries.filter(isFee).forEach((e: any) => {
+      const key = norm(e.client); if (!key) return;
+      const r = map.get(key) || { name: String(e.client).trim(), total: 0, recebido: 0, aberto: 0, vencido: 0, pagas: 0, parcelas: 0, proxima: '' };
+      const v = Number(e.amount || 0);
+      r.total = r2(r.total + v); r.parcelas += 1;
+      if (isReceived(e)) { r.recebido = r2(r.recebido + v); r.pagas += 1; }
+      else {
+        r.aberto = r2(r.aberto + v);
+        if (e.dueDate && e.dueDate < today) r.vencido = r2(r.vencido + v);
+        else if (e.dueDate && (!r.proxima || e.dueDate < r.proxima)) r.proxima = e.dueDate;
+      }
+      map.set(key, r);
+    });
+    return [...map.values()].sort((a, b) => (b.vencido > 0 ? 1 : 0) - (a.vencido > 0 ? 1 : 0) || (b.aberto > 0 ? 1 : 0) - (a.aberto > 0 ? 1 : 0) || a.name.localeCompare(b.name, 'pt-BR'));
+  }, [entries, today]);
 
   const clientNames = useMemo(() => {
     const set = new Map<string, string>();
@@ -174,7 +192,13 @@ export default function FinanceModule({ PALETTE, entries, setEntries, processes,
     </div>
   );
 
-  const tabs: [typeof tab, string][] = [['resumo', 'Resumo'], ['lancamentos', 'Lançamentos'], ['relatorios', 'Relatórios'], ['mais', 'Mais ferramentas']];
+  const tabs: [typeof tab, string][] = [['resumo', 'Visão geral'], ['clientes', 'Clientes'], ['lancamentos', 'Entradas e saídas'], ['mais', 'Por processo'], ['relatorios', 'Relatórios']];
+  const dicas: Record<string, string> = {
+    resumo: 'O retrato de hoje: quanto entrou, quanto falta receber e quem está devendo.',
+    clientes: 'A conta de cada cliente: quanto já pagou, quanto falta e quando vence a próxima parcela.',
+    mais: 'Honorários, despesas adiantadas e alvarás de cada processo.',
+    relatorios: 'Fluxo de caixa, rendimento por cliente e extrato.'
+  };
 
   // ----------------------------- Visão geral -----------------------------
   const [tit, setTit] = useState<TituloDraft>(tituloVazio('Receita'));
@@ -326,6 +350,51 @@ export default function FinanceModule({ PALETTE, entries, setEntries, processes,
     </div>
   );
 
+  const renderClientes = () => {
+    const q = norm(clientQuery);
+    const lista = contas.filter(c => !q || norm(c.name).includes(q));
+    return (
+      <div className="space-y-4">
+        <div className="flex flex-col sm:flex-row gap-2">
+          <input aria-label="Buscar cliente" placeholder="Buscar cliente" value={clientQuery} onChange={e => setClientQuery(e.target.value)} className={input} style={inputStyle} />
+          <button type="button" onClick={() => { setPickName(''); setPickOpen(true); }} className={`${primaryBtn} shrink-0`} style={{ backgroundColor: PALETTE.bordoPrincipal }}>+ Plano de pagamento</button>
+        </div>
+        <div className="space-y-2">
+          {lista.map(c => {
+            const pct = c.total > 0 ? Math.min(100, Math.round((c.recebido / c.total) * 100)) : 0;
+            const quitado = c.aberto <= 0;
+            return (
+              <div key={c.name} className="p-4 rounded-xl border space-y-2" style={{ ...cardStyle, borderColor: c.vencido > 0 ? PALETTE.descontos : PALETTE.linhasBordas }}>
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold" style={{ color: PALETTE.textoPrincipal }}>{c.name}</p>
+                    <p className="text-[11px] mt-0.5" style={{ color: c.vencido > 0 ? PALETTE.descontos : PALETTE.textoApoio }}>
+                      {quitado ? 'Tudo pago' : c.vencido > 0 ? `${brl(c.vencido)} vencido` : c.proxima ? `Próxima parcela em ${fmtDate(c.proxima)}` : 'Sem data de vencimento'}
+                      {' · '}{c.pagas} de {c.parcelas} pago{c.pagas === 1 ? '' : 's'}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {!quitado && <button type="button" onClick={() => notify(copyText(cobranca({ name: c.name, total: c.aberto, vencido: c.vencido })) ? 'Mensagem de cobrança copiada. Cole no WhatsApp.' : 'Não foi possível copiar.')} className={ghostBtn} style={{ borderColor: PALETTE.linhasBordas, color: PALETTE.textoPrincipal }}>Copiar cobrança</button>}
+                    <button type="button" onClick={() => (openClientFinance ? openClientFinance(c.name) : promptInstallments(c.name))} className={ghostBtn} style={{ borderColor: PALETTE.linhasBordas, color: PALETTE.textoPrincipal }}>Abrir conta</button>
+                  </div>
+                </div>
+                <div className="h-2 rounded-full overflow-hidden" style={{ backgroundColor: PALETTE.linhasBordas }} role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={`${c.name}: ${pct}% pago`}>
+                  <div className="h-full rounded-full" style={{ width: `${pct}%`, backgroundColor: PALETTE.valoresReceber }} />
+                </div>
+                <div className="flex flex-wrap gap-x-5 gap-y-1 text-[11px]" style={{ color: PALETTE.textoApoio }}>
+                  <span>Combinado: <strong className="font-mono" style={{ color: PALETTE.textoPrincipal }}>{brl(c.total)}</strong></span>
+                  <span>Já pagou: <strong className="font-mono" style={{ color: PALETTE.valoresReceber }}>{brl(c.recebido)}</strong></span>
+                  <span>Falta: <strong className="font-mono" style={{ color: PALETTE.textoPrincipal }}>{brl(c.aberto)}</strong></span>
+                </div>
+              </div>
+            );
+          })}
+          {lista.length === 0 && <p className="text-xs text-center py-6" style={{ color: PALETTE.textoApoio }}>{contas.length === 0 ? 'Nenhum cliente com honorários lançados ainda. Crie o plano de pagamento de um cliente para começar.' : 'Nenhum cliente encontrado.'}</p>}
+        </div>
+      </div>
+    );
+  };
+
   const renderLancamentos = () => (
     <div className="space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -357,6 +426,7 @@ export default function FinanceModule({ PALETTE, entries, setEntries, processes,
           <button type="button" onClick={() => { setIsEntryOpen(false); setEditingId(null); }} aria-label="Fechar" className="px-2 py-1 rounded-lg hover:bg-black/5 text-lg leading-none" style={{ color: PALETTE.textoPrincipal }}>×</button>
         </div>
         <div className="grid grid-cols-1 gap-2">
+          <span className={label} style={{ color: PALETTE.textoApoio }}>O que é</span>
           <select aria-label="O que é" value={tit.tipo} onChange={e => setTit(t => ({ ...t, tipo: e.target.value }))} className={input} style={inputStyle}>
             {(draft.kind === 'Despesa' ? TIPOS_SAIDA : TIPOS_ENTRADA).map(t => <option key={t}>{t}</option>)}
           </select>
@@ -370,17 +440,24 @@ export default function FinanceModule({ PALETTE, entries, setEntries, processes,
           )}
           {tit.tipo === 'Outro' && <input required aria-label="Descrição" placeholder="Descreva" value={tit.outro} onChange={e => setTit(t => ({ ...t, outro: e.target.value }))} className={input} style={inputStyle} />}
         </div>
-        <input list="fin-clientes" aria-label="Cliente" placeholder="Cliente (se for de algum)" value={draft.client} onChange={e => setDraft(p => ({ ...p, client: e.target.value }))} className={input} style={inputStyle} />
+        <span className={label} style={{ color: PALETTE.textoApoio }}>Cliente <span className="normal-case font-normal tracking-normal">(deixe em branco se não for de nenhum)</span></span>
+        <input list="fin-clientes" aria-label="Cliente" placeholder="Digite ou escolha o cliente" value={draft.client} onChange={e => setDraft(p => ({ ...p, client: e.target.value }))} className={input} style={inputStyle} />
         <div className="grid grid-cols-2 gap-3">
-          <input required min="0.01" step="0.01" type="number" aria-label="Valor" placeholder="Valor em R$" value={draft.amount} onChange={e => setDraft(p => ({ ...p, amount: e.target.value }))} className={input} style={inputStyle} />
-          <input type="date" aria-label="Vencimento" value={draft.dueDate} onChange={e => setDraft(p => ({ ...p, dueDate: e.target.value }))} className={input} style={inputStyle} />
+          <div className="space-y-1">
+            <span className={label} style={{ color: PALETTE.textoApoio }}>Valor (R$)</span>
+            <input required min="0.01" step="0.01" type="number" aria-label="Valor" placeholder="0,00" value={draft.amount} onChange={e => setDraft(p => ({ ...p, amount: e.target.value }))} className={input} style={inputStyle} />
+          </div>
+          <div className="space-y-1">
+            <span className={label} style={{ color: PALETTE.textoApoio }}>Vencimento</span>
+            <input type="date" aria-label="Vencimento" value={draft.dueDate} onChange={e => setDraft(p => ({ ...p, dueDate: e.target.value }))} className={input} style={inputStyle} />
+          </div>
         </div>
         <label className="flex items-center gap-2 text-xs font-semibold" style={{ color: PALETTE.textoPrincipal }}>
           <input type="checkbox" checked={draft.status === 'Recebido' || draft.status === 'Pago'} onChange={e => setDraft(p => ({ ...p, status: e.target.checked ? (p.kind === 'Receita' ? 'Recebido' : 'Pago') : 'Pendente' }))} />
           {draft.kind === 'Receita' ? 'Já recebi' : 'Já paguei'}
         </label>
         <details>
-          <summary className="text-[11px] font-bold cursor-pointer" style={{ color: PALETTE.textoApoio }}>Mais opções (categoria)</summary>
+          <summary className="text-[11px] font-bold cursor-pointer" style={{ color: PALETTE.textoApoio }}>Mais opções (categoria, se precisar mudar)</summary>
           <select aria-label="Categoria" value={draft.category} onChange={e => setDraft(p => ({ ...p, category: e.target.value }))} className={`${input} mt-2`} style={inputStyle}><option>Honorários</option><option>Custas processuais</option><option>Despesas do processo</option><option>Despesas operacionais</option><option>Consultoria</option><option>Outros</option></select>
         </details>
         <div className="flex justify-end gap-2 pt-1">
@@ -402,9 +479,9 @@ export default function FinanceModule({ PALETTE, entries, setEntries, processes,
   );
 
   const ADV_ITEMS: [NonNullable<typeof adv>, string, string][] = [
-    ['honorarios', 'Honorários por processo', 'Contratual, de êxito e sucumbência de cada processo, com nota fiscal e boleto.'],
-    ['custas', 'Custas e reembolsos', 'O que o escritório adiantou e precisa cobrar de volta do cliente.'],
-    ['alvaras', 'Alvarás e repasses', 'Alvará recebido, parte do escritório e repasse ao cliente.']
+    ['honorarios', 'Honorários do processo', 'Quanto você cobra em cada processo: contratual, de êxito ou sucumbência. Também guarda nota fiscal e boleto.'],
+    ['custas', 'Custas e despesas adiantadas', 'Quando o escritório paga algo pelo cliente (custas, perícia) e precisa cobrar de volta.'],
+    ['alvaras', 'Alvarás e repasses', 'Quando cai um alvará: separa a parte do escritório e o que deve ser repassado ao cliente.']
   ];
   const renderMais = () => adv === null ? (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -417,7 +494,7 @@ export default function FinanceModule({ PALETTE, entries, setEntries, processes,
     </div>
   ) : (
     <div className="space-y-4">
-      <button type="button" onClick={() => setAdv(null)} className="text-xs font-bold hover:underline" style={{ color: PALETTE.bordoPrincipal }}>← Voltar para Mais ferramentas</button>
+      <button type="button" onClick={() => setAdv(null)} className="text-xs font-bold hover:underline" style={{ color: PALETTE.bordoPrincipal }}>← Voltar</button>
       {adv === 'honorarios' && renderHonorarios()}
       {adv === 'custas' && renderCustas()}
       {adv === 'alvaras' && renderAlvaras()}
@@ -867,7 +944,9 @@ export default function FinanceModule({ PALETTE, entries, setEntries, processes,
           <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => { setTab(k); if (k === 'mais') setAdv(null); }} className="px-3.5 py-2 rounded-lg text-xs font-bold border transition" style={{ backgroundColor: tab === k ? PALETTE.bordoPrincipal : 'transparent', color: tab === k ? '#FFFFFF' : PALETTE.textoPrincipal, borderColor: tab === k ? PALETTE.bordoPrincipal : PALETTE.linhasBordas }}>{name}</button>
         ))}
       </div>
+      {dicas[tab] && <p className="text-xs" style={{ color: PALETTE.textoApoio }}>{dicas[tab]}</p>}
       {tab === 'resumo' && renderResumo()}
+      {tab === 'clientes' && renderClientes()}
       {tab === 'lancamentos' && renderLancamentos()}
       {tab === 'relatorios' && <div className="space-y-5">{renderRelatorios()}{renderFluxo()}</div>}
       {tab === 'mais' && renderMais()}
