@@ -3493,7 +3493,7 @@ Você conferiu a publicação e confirma que deseja cadastrar essa data na Agend
 
           {/* TAB: FINANCEIRO */}
           {activeTab === 'finances' && (
-            <FinanceModule PALETTE={PALETTE} entries={financialEntries} setEntries={setFinancialEntries} processes={processes} clients={clients} officeSettings={officeSettings} notify={setModuleNotice} promptInstallments={promptInstallments} openClientFinance={(n: string) => setClientFinance({ name: n })} />
+            <FinanceModule PALETTE={PALETTE} entries={financialEntries} setEntries={setFinancialEntries} processes={processes} clients={clients} officeSettings={officeSettings} notify={setModuleNotice} promptInstallments={promptInstallments} openClientFinance={(n: string) => setClientFinance({ name: n })} setOfficeSettings={setOfficeSettings} />
           )}
 
           {/* TAB: TAREFAS - QUADRO DINÂMICO */}

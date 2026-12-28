@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { downloadDocx, DocxParagraph } from './docx';
 import { fixCase } from './texto';
+import NotasFiscais, { notasPendentes } from './notasFiscais';
 import { TIPOS_ENTRADA, TIPOS_SAIDA, tituloVazio, montarTitulo, lerTitulo, TituloDraft } from './tituloLancamento';
 
 // ---------------------------------------------------------------------------
@@ -118,10 +119,11 @@ type Props = {
   notify: (msg: string) => void;
   promptInstallments: (client?: string) => void;
   openClientFinance?: (name: string) => void;
+  setOfficeSettings?: (updater: any) => void;
 };
 
-export default function FinanceModule({ PALETTE, entries, setEntries, processes, clients, officeSettings, notify, promptInstallments, openClientFinance }: Props) {
-  const [tab, setTab] = useState<'resumo' | 'clientes' | 'lancamentos' | 'relatorios' | 'mais'>(() => { try { const v = sessionStorage.getItem('vm-fin-tab'); return (['resumo', 'clientes', 'lancamentos', 'relatorios', 'mais'].includes(v || '') ? v : 'resumo') as any; } catch { return 'resumo'; } });
+export default function FinanceModule({ PALETTE, entries, setEntries, processes, clients, officeSettings, notify, promptInstallments, openClientFinance, setOfficeSettings }: Props) {
+  const [tab, setTab] = useState<'resumo' | 'clientes' | 'lancamentos' | 'relatorios' | 'mais' | 'notas'>(() => { try { const v = sessionStorage.getItem('vm-fin-tab'); return (['resumo', 'clientes', 'lancamentos', 'relatorios', 'mais', 'notas'].includes(v || '') ? v : 'resumo') as any; } catch { return 'resumo'; } });
   useEffect(() => { try { sessionStorage.setItem('vm-fin-tab', tab); } catch { /* sem armazenamento */ } }, [tab]);
   const [adv, setAdv] = useState<null | 'honorarios' | 'custas' | 'alvaras'>(null);
   const [isEntryOpen, setIsEntryOpen] = useState(false);
@@ -192,12 +194,13 @@ export default function FinanceModule({ PALETTE, entries, setEntries, processes,
     </div>
   );
 
-  const tabs: [typeof tab, string][] = [['resumo', 'Visão geral'], ['clientes', 'Clientes'], ['lancamentos', 'Entradas e saídas'], ['mais', 'Por processo'], ['relatorios', 'Relatórios']];
+  const tabs: [typeof tab, string][] = [['resumo', 'Visão geral'], ['clientes', 'Clientes'], ['lancamentos', 'Entradas e saídas'], ['mais', 'Por processo'], ['relatorios', 'Relatórios'], ['notas', `Notas fiscais${notasPendentes(entries, officeSettings) > 0 ? ` (${notasPendentes(entries, officeSettings)})` : ''}`]];
   const dicas: Record<string, string> = {
     resumo: 'O retrato de hoje: quanto entrou, quanto falta receber e quem está devendo.',
     clientes: 'A conta de cada cliente: quanto já pagou, quanto falta e quando vence a próxima parcela.',
     mais: 'Honorários, despesas adiantadas e alvarás de cada processo.',
-    relatorios: 'Fluxo de caixa, rendimento por cliente e extrato.'
+    relatorios: 'Fluxo de caixa, rendimento por cliente e extrato.',
+    notas: 'Notas fiscais dos honorários recebidos: o que falta emitir e o que já foi emitido.'
   };
 
   // ----------------------------- Visão geral -----------------------------
@@ -950,6 +953,7 @@ export default function FinanceModule({ PALETTE, entries, setEntries, processes,
       {tab === 'lancamentos' && renderLancamentos()}
       {tab === 'relatorios' && <div className="space-y-5">{renderRelatorios()}{renderFluxo()}</div>}
       {tab === 'mais' && renderMais()}
+      {tab === 'notas' && <NotasFiscais PALETTE={PALETTE} entries={entries} setEntries={setEntries} clients={clients} officeSettings={officeSettings} setOfficeSettings={setOfficeSettings} notify={notify} />}
       {renderEntryModal()}
       {renderPicker()}
     </div>
