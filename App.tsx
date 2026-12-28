@@ -6,7 +6,7 @@ import { supabase } from './supabaseClient';
 import { mergeDefaultTemplates, rememberRemovedDefault } from './defaultTemplates';
 import { downloadDocx, textToParagraphs } from './docx';
 import { teamOf, memberByEmail, RESPONSIBLE_OPTIONS, processResponsible } from './equipe';
-import Notificacoes, { Aviso } from './notificacoes';
+import Notificacoes, { Aviso, Alvo } from './notificacoes';
 import MeuPainel, { EquipeResumo } from './painel';
 import PrazosView from './prazosView';
 import Tutorial from './tutorial';
@@ -1054,6 +1054,32 @@ export default function App() {
   }, [sharedOfficeId]);
 
   // Financial selected process object
+
+  // Abre exatamente o item da notificação: o processo daquela pessoa, a tarefa ou a conta do cliente.
+  const abrirProcessoDe = (numero?: string, cliente?: string) => {
+    const proc = processes.find((p: any) => numero && digitosOf(p.number) === digitosOf(numero)) || processes.find((p: any) => cliente && mesmoNome(p.client, cliente));
+    if (!proc) return false;
+    setAreaFilter('Todas');
+    setActiveTab('processes');
+    setOpenProcessId(proc.id);
+    window.setTimeout(() => document.getElementById(`proc-${proc.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 200);
+    return true;
+  };
+  const abrirDaNotificacao = (alvo: Alvo) => {
+    setModuleNoticeRaw('');
+    if (alvo.tipo === 'processo' && abrirProcessoDe(alvo.processo, alvo.cliente)) return;
+    if (alvo.tipo === 'tarefa') {
+      const t = tasks.find((x: any) => x.id === alvo.id);
+      if (t) { setActiveTab('tasks'); setSelectedTaskModal({ ...t }); return; }
+    }
+    if (alvo.tipo === 'cobranca' && alvo.cliente) { setClientFinance({ name: alvo.cliente }); return; }
+    if (alvo.tipo === 'processo' && alvo.id) {
+      const d = (deadlines as any[]).find((x: any) => x.id === alvo.id);
+      if (d) { setActiveTab('agenda'); setAgendaSubTab('prazos'); setSelectedDeadlineModal({ ...d } as any); return; }
+    }
+    setActiveTab(alvo.tab);
+    if (alvo.tab === 'agenda') setAgendaSubTab('prazos');
+  };
 
   // Handlers
   const handleAddProcess = (e) => {
@@ -2396,7 +2422,7 @@ Você conferiu a publicação e confirma que deseja cadastrar essa data na Agend
               onMarcarLidos={() => setAvisos(prev => prev.some(a => !a.lido) ? prev.map(a => ({ ...a, lido: true })) : prev)}
               onLimparAvisos={() => setAvisos([])}
               onRemoverAviso={(id) => setAvisos(prev => prev.filter(a => a.id !== id))}
-              onGo={(tab) => { setActiveTab(tab); setModuleNoticeRaw(''); if (tab === 'agenda') setAgendaSubTab('prazos'); }}
+              onAbrir={abrirDaNotificacao}
             />
             <button
               type="button"
@@ -2937,7 +2963,7 @@ Você conferiu a publicação e confirma que deseja cadastrar essa data na Agend
                   {processSort === 'area' && (idx === 0 || processArea(arr[idx - 1]) !== processArea(proc)) && (
                     <h4 className="text-[11px] font-bold uppercase tracking-wider pt-2" style={{ color: PALETTE.bordoPrincipal }}>{processArea(proc)} · {arr.filter((x: any) => processArea(x) === processArea(proc)).length}</h4>
                   )}
-                  <div className="p-4 rounded-xl border bg-white shadow-sm space-y-3" style={{ borderColor: PALETTE.linhasBordas }}>
+                  <div id={`proc-${proc.id}`} className="p-4 rounded-xl border bg-white shadow-sm space-y-3 scroll-mt-24" style={{ borderColor: PALETTE.linhasBordas }}>
                   <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
                     <div className="space-y-1">
                       <div className="flex items-center gap-2">
