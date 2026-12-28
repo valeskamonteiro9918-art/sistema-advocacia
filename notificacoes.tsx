@@ -18,7 +18,8 @@ const digits = (s: any) => String(s || '').replace(/\D/g, '');
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 const hora = (iso: string) => { try { const d = new Date(iso); return `${pad(d.getDate())}/${pad(d.getMonth() + 1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`; } catch { return ''; } };
 
-type Item = { id: string; nivel: 'urgente' | 'hoje' | 'breve' | 'info'; icone: any; titulo: string; detalhe: string; go: string };
+export type Alvo = { tipo: 'processo' | 'tarefa' | 'cobranca' | 'prazo'; tab: string; id?: string; processo?: string; cliente?: string };
+type Item = { id: string; nivel: 'urgente' | 'hoje' | 'breve' | 'info'; icone: any; titulo: string; detalhe: string; alvo: Alvo };
 
 type Props = {
   PALETTE: any;
@@ -33,10 +34,10 @@ type Props = {
   onMarcarLidos: () => void;
   onLimparAvisos: () => void;
   onRemoverAviso: (id: string) => void;
-  onGo: (tab: string) => void;
+  onAbrir: (alvo: Alvo) => void;
 };
 
-export default function Notificacoes({ PALETTE, me, processes, deadlines, tasks, entries, processMovements, drafts, avisos, onMarcarLidos, onLimparAvisos, onRemoverAviso, onGo }: Props) {
+export default function Notificacoes({ PALETTE, me, processes, deadlines, tasks, entries, processMovements, drafts, avisos, onMarcarLidos, onLimparAvisos, onRemoverAviso, onAbrir }: Props) {
   const [aberto, setAberto] = useState(false);
   const caixa = useRef<HTMLDivElement>(null);
   const [lidas, setLidas] = useState<Record<string, boolean>>(() => { try { const v = JSON.parse(localStorage.getItem('vm-notif-lidas') || '{}'); return v && typeof v === 'object' ? v : {}; } catch { return {}; } });
@@ -57,7 +58,7 @@ export default function Notificacoes({ PALETTE, me, processes, deadlines, tasks,
         const n = dias(d.dueDate);
         if (n > 3) return;
         const quando = n < 0 ? `venceu há ${plural(-n, 'dia', 'dias')}` : n === 0 ? `hoje${d.dueTime ? ` às ${d.dueTime}` : ''}` : n === 1 ? 'amanhã' : `em ${n} dias (${fmt(d.dueDate)})`;
-        out.push({ id: `p-${d.id}`, nivel: n < 0 ? 'urgente' : n === 0 ? 'hoje' : 'breve', icone: Clock, titulo: `Prazo: ${d.title || 'sem título'}`, detalhe: `${d.client || 'Sem cliente'} · ${quando}`, go: 'agenda' });
+        out.push({ id: `p-${d.id}`, nivel: n < 0 ? 'urgente' : n === 0 ? 'hoje' : 'breve', icone: Clock, titulo: `Prazo: ${d.title || 'sem título'}`, detalhe: `${d.client || 'Sem cliente'} · ${quando}`, alvo: { tipo: 'processo', tab: 'agenda', id: d.id, processo: d.process, cliente: d.client } });
       });
 
     tasks
@@ -66,7 +67,7 @@ export default function Notificacoes({ PALETTE, me, processes, deadlines, tasks,
         const n = dias(t.dueDate);
         if (n > 1) return;
         const quando = n < 0 ? `atrasada há ${plural(-n, 'dia', 'dias')}` : n === 0 ? 'vence hoje' : 'vence amanhã';
-        out.push({ id: `t-${t.id}`, nivel: n < 0 ? 'urgente' : n === 0 ? 'hoje' : 'breve', icone: CheckSquare, titulo: `Tarefa: ${t.title || 'sem título'}`, detalhe: quando, go: 'tasks' });
+        out.push({ id: `t-${t.id}`, nivel: n < 0 ? 'urgente' : n === 0 ? 'hoje' : 'breve', icone: CheckSquare, titulo: `Tarefa: ${t.title || 'sem título'}`, detalhe: quando, alvo: { tipo: 'tarefa', tab: 'tasks', id: t.id } });
       });
 
     (entries || [])
@@ -75,17 +76,17 @@ export default function Notificacoes({ PALETTE, me, processes, deadlines, tasks,
         const n = dias(e.dueDate);
         if (n > 2) return;
         const quando = n < 0 ? `atrasada há ${plural(-n, 'dia', 'dias')}` : n === 0 ? 'vence hoje' : `vence em ${plural(n, 'dia', 'dias')}`;
-        out.push({ id: `f-${e.id}`, nivel: n < 0 ? 'urgente' : n === 0 ? 'hoje' : 'breve', icone: Wallet, titulo: `Cobrança: ${e.title || 'lançamento'}`, detalhe: `${Number(e.amount || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })} · ${quando}`, go: 'finances' });
+        out.push({ id: `f-${e.id}`, nivel: n < 0 ? 'urgente' : n === 0 ? 'hoje' : 'breve', icone: Wallet, titulo: `Cobrança: ${e.title || 'lançamento'}`, detalhe: `${Number(e.amount || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })} · ${quando}`, alvo: { tipo: 'cobranca', tab: 'finances', cliente: e.client } });
       });
 
     const nums = new Set(processes.map(p => digits(p.number)));
     const aRevisar = (drafts || []).filter(d => d.status === 'Aguardando sua revisão' && nums.has(digits(d.process)));
-    if (aRevisar.length) out.push({ id: 'msg', nivel: 'hoje', icone: MessageSquare, titulo: `${plural(aRevisar.length, 'mensagem', 'mensagens')} para cliente`, detalhe: 'Aguardando sua revisão', go: 'processes' });
+    if (aRevisar.length) out.push({ id: 'msg', nivel: 'hoje', icone: MessageSquare, titulo: `${plural(aRevisar.length, 'mensagem', 'mensagens')} para cliente`, detalhe: `${aRevisar[0].client || 'Cliente'} · aguardando sua revisão`, alvo: { tipo: 'processo', tab: 'processes', processo: aRevisar[0].process, cliente: aRevisar[0].client } });
 
     (processMovements || [])
       .filter(m => m.date && dias(String(m.date).slice(0, 10)) >= -3 && dias(String(m.date).slice(0, 10)) <= 0 && nums.has(digits(m.process)))
       .slice(0, 5)
-      .forEach((m, i) => out.push({ id: `m-${i}-${m.process}`, nivel: 'info', icone: Activity, titulo: `Movimentação: ${String(m.title || 'nova movimentação').slice(0, 70)}`, detalhe: `Processo ${m.process} · ${fmt(String(m.date).slice(0, 10))}`, go: 'processes' }));
+      .forEach((m, i) => out.push({ id: `m-${i}-${m.process}`, nivel: 'info', icone: Activity, titulo: `Movimentação: ${String(m.title || 'nova movimentação').slice(0, 70)}`, detalhe: `${processes.find(p => digits(p.number) === digits(m.process))?.client || 'Processo'} · ${fmt(String(m.date).slice(0, 10))}`, alvo: { tipo: 'processo', tab: 'processes', processo: m.process } }));
 
     const ordem = { urgente: 0, hoje: 1, breve: 2, info: 3 } as const;
     return out.sort((a, b) => ordem[a.nivel] - ordem[b.nivel]);
@@ -159,7 +160,7 @@ export default function Notificacoes({ PALETTE, me, processes, deadlines, tasks,
                   const Icone = i.icone;
                   return (
                     <li key={i.id} className="flex items-start">
-                      <button type="button" onClick={() => { marcarLida(i); setAberto(false); onGo(i.go); }} className="flex-1 min-w-0 text-left pl-4 pr-2 py-2.5 flex gap-3 items-start hover:brightness-95 transition" style={{ backgroundColor: 'transparent' }}>
+                      <button type="button" onClick={() => { marcarLida(i); setAberto(false); onAbrir(i.alvo); }} className="flex-1 min-w-0 text-left pl-4 pr-2 py-2.5 flex gap-3 items-start hover:brightness-95 transition" style={{ backgroundColor: 'transparent' }}>
                         <span className="mt-0.5 shrink-0" style={{ color: cor(i.nivel) }}>{i.nivel === 'urgente' ? <AlertTriangle size={15} /> : <Icone size={15} />}</span>
                         <span className="min-w-0 flex-1">
                           <span className="block text-xs font-bold truncate">{i.titulo}</span>
