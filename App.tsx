@@ -2366,6 +2366,7 @@ Você conferiu a publicação e confirma que deseja cadastrar essa data na Agend
               avisos={avisos}
               onMarcarLidos={() => setAvisos(prev => prev.some(a => !a.lido) ? prev.map(a => ({ ...a, lido: true })) : prev)}
               onLimparAvisos={() => setAvisos([])}
+              onRemoverAviso={(id) => setAvisos(prev => prev.filter(a => a.id !== id))}
               onGo={(tab) => { setActiveTab(tab); setModuleNoticeRaw(''); if (tab === 'agenda') setAgendaSubTab('prazos'); }}
             />
             <button
