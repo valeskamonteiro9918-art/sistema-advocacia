@@ -59,7 +59,9 @@ import {
   MessageSquare,
   Clock,
   ChevronDown,
-  ChevronUp
+  ChevronUp,
+  Eye,
+  EyeOff
 } from 'lucide-react';
 
 const MENU_PALETTE = {
@@ -318,8 +320,11 @@ export default function App() {
 
   // --- AUTENTICAÇÃO SUPABASE ---
   const [session, setSession] = useState<any>(null);
-  const [email, setEmail] = useState('');
+  const usuarioLembrado = (() => { try { return localStorage.getItem('vm-lembrar-usuario') || ''; } catch { return ''; } })();
+  const [email, setEmail] = useState(usuarioLembrado);
   const [password, setPassword] = useState('');
+  const [lembrarUsuario, setLembrarUsuario] = useState(!!usuarioLembrado);
+  const [verSenha, setVerSenha] = useState(false);
   const [loadingAuth, setLoadingAuth] = useState(false);
   const [authError, setAuthError] = useState('');
   const [authSuccess, setAuthSuccess] = useState('');
@@ -346,6 +351,9 @@ export default function App() {
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) {
       setAuthError('E-mail ou senha incorretos.');
+    } else {
+      // Só o e-mail é lembrado. A senha nunca é guardada pelo sistema.
+      try { if (lembrarUsuario) localStorage.setItem('vm-lembrar-usuario', email.trim()); else localStorage.removeItem('vm-lembrar-usuario'); } catch { /* sem armazenamento */ }
     }
     setLoadingAuth(false);
   };
@@ -2086,6 +2094,7 @@ Você conferiu a publicação e confirma que deseja cadastrar essa data na Agend
               </label>
               <input 
                 type="email" 
+                autoComplete="username"
                 value={email} 
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="seu@email.com"
@@ -2110,16 +2119,36 @@ Você conferiu a publicação e confirma que deseja cadastrar essa data na Agend
                     Esqueci minha senha
                   </button>
                 </div>
-                <input 
-                  type="password" 
-                  value={password} 
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="w-full p-3 rounded-xl border focus:outline-none focus:ring-2 transition placeholder:opacity-60"
-                  style={{ backgroundColor: PALETTE.fundoCartoes, color: PALETTE.textoPrincipal, borderColor: PALETTE.linhasBordas, outlineColor: PALETTE.bordoPrincipal }}
-                  required 
-                />
+                <div className="relative">
+                  <input 
+                    type={verSenha ? 'text' : 'password'} 
+                    autoComplete="current-password"
+                    value={password} 
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="••••••••"
+                    className="w-full p-3 pr-12 rounded-xl border focus:outline-none focus:ring-2 transition placeholder:opacity-60"
+                    style={{ backgroundColor: PALETTE.fundoCartoes, color: PALETTE.textoPrincipal, borderColor: PALETTE.linhasBordas, outlineColor: PALETTE.bordoPrincipal }}
+                    required 
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setVerSenha(v => !v)}
+                    aria-label={verSenha ? 'Ocultar senha' : 'Mostrar senha'}
+                    title={verSenha ? 'Ocultar senha' : 'Mostrar senha'}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 p-2 rounded-lg hover:opacity-70 transition"
+                    style={{ color: PALETTE.textoApoio }}
+                  >
+                    {verSenha ? <EyeOff size={18} /> : <Eye size={18} />}
+                  </button>
+                </div>
               </div>
+            )}
+
+            {!isResetMode && (
+              <label className="flex items-center gap-2 text-xs font-semibold cursor-pointer select-none" style={{ color: PALETTE.textoPrincipal }}>
+                <input type="checkbox" checked={lembrarUsuario} onChange={(e) => setLembrarUsuario(e.target.checked)} />
+                Lembrar meu usuário
+              </label>
             )}
 
             <button 
