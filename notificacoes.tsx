@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Bell, X, AlertTriangle, Clock, CheckSquare, Wallet, MessageSquare, Activity, StickyNote } from 'lucide-react';
+import { Bell, X, Check, CheckCheck, AlertTriangle, Clock, CheckSquare, Wallet, MessageSquare, Activity, StickyNote } from 'lucide-react';
 import { Member, deadlineResponsible, taskResponsible, isMine } from './equipe';
 
 // ---------------------------------------------------------------------------
 // Sino de notificações do cabeçalho.
-// Dois blocos: "Pede atenção" (calculado ao vivo, some quando resolvido)
-// e "Avisos do sistema" (as notas que o sistema dá ao salvar algo, ficam guardadas).
+// Dois blocos: "Pede atenção" (calculado ao vivo) e "Avisos do sistema" (as notas ao salvar algo).
+// Cada item some ao ser marcado como lido (ou ao clicar nele para ir à tela).
 // ---------------------------------------------------------------------------
 
 export type Aviso = { id: string; texto: string; em: string; lido: boolean };
@@ -32,12 +32,17 @@ type Props = {
   avisos: Aviso[];
   onMarcarLidos: () => void;
   onLimparAvisos: () => void;
+  onRemoverAviso: (id: string) => void;
   onGo: (tab: string) => void;
 };
 
-export default function Notificacoes({ PALETTE, me, processes, deadlines, tasks, entries, processMovements, drafts, avisos, onMarcarLidos, onLimparAvisos, onGo }: Props) {
+export default function Notificacoes({ PALETTE, me, processes, deadlines, tasks, entries, processMovements, drafts, avisos, onMarcarLidos, onLimparAvisos, onRemoverAviso, onGo }: Props) {
   const [aberto, setAberto] = useState(false);
   const caixa = useRef<HTMLDivElement>(null);
+  const [lidas, setLidas] = useState<Record<string, boolean>>(() => { try { const v = JSON.parse(localStorage.getItem('vm-notif-lidas') || '{}'); return v && typeof v === 'object' ? v : {}; } catch { return {}; } });
+  useEffect(() => { try { localStorage.setItem('vm-notif-lidas', JSON.stringify(lidas)); } catch {} }, [lidas]);
+  // A chave inclui o nível: se um prazo "em breve" virar "hoje" ou "atrasado", ele volta a avisar.
+  const chave = (i: { id: string; nivel: string }) => `${i.id}|${i.nivel}`;
 
   const itens = useMemo<Item[]>(() => {
     const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
@@ -86,9 +91,12 @@ export default function Notificacoes({ PALETTE, me, processes, deadlines, tasks,
     return out.sort((a, b) => ordem[a.nivel] - ordem[b.nivel]);
   }, [me, processes, deadlines, tasks, entries, processMovements, drafts]);
 
+  const pendentes = itens.filter(i => !lidas[chave(i)]);
   const naoLidos = avisos.filter(a => !a.lido).length;
-  const urgentes = itens.filter(i => i.nivel === 'urgente' || i.nivel === 'hoje').length;
-  const total = itens.length + naoLidos;
+  const urgentes = pendentes.filter(i => i.nivel === 'urgente' || i.nivel === 'hoje').length;
+  const total = pendentes.length + naoLidos;
+  const marcarLida = (i: Item) => setLidas(prev => ({ ...prev, [chave(i)]: true }));
+  const marcarTodas = () => { setLidas(prev => { const n = { ...prev }; itens.forEach(i => { n[chave(i)] = true; }); return n; }); onMarcarLidos(); };
 
   useEffect(() => {
     if (!aberto) return;
@@ -99,7 +107,8 @@ export default function Notificacoes({ PALETTE, me, processes, deadlines, tasks,
     return () => { document.removeEventListener('mousedown', fora); document.removeEventListener('keydown', esc); };
   }, [aberto]);
 
-  // Ao abrir o painel, os avisos do sistema passam a contar como lidos (continuam na lista).
+
+  // Ao abrir, os avisos do sistema passam a contar como lidos (ficam apagados até serem dispensados).
   useEffect(() => { if (aberto && naoLidos) onMarcarLidos(); }, [aberto, naoLidos, onMarcarLidos]);
 
   const cor = (n: Item['nivel']) => n === 'urgente' ? PALETTE.descontos : n === 'hoje' ? '#B7791F' : n === 'breve' ? PALETTE.bordoPrincipal : PALETTE.textoApoio;
@@ -136,20 +145,21 @@ export default function Notificacoes({ PALETTE, me, processes, deadlines, tasks,
         >
           <div className="px-4 py-3 border-b flex items-center justify-between" style={{ borderColor: PALETTE.linhasBordas }}>
             <strong className="font-serif text-sm">Notificações</strong>
+            {total > 0 && <button type="button" onClick={marcarTodas} className="ml-auto mr-3 text-[11px] font-bold flex items-center gap-1 underline" style={{ color: PALETTE.bordoPrincipal }}><CheckCheck size={13} /> Marcar todas como lidas</button>}
             <button type="button" onClick={() => setAberto(false)} aria-label="Fechar notificações" className="p-1 rounded-lg hover:opacity-70"><X size={14} /></button>
           </div>
 
           <div className="max-h-[70vh] sm:max-h-[460px] overflow-y-auto">
             <p className="px-4 pt-3 pb-1 text-[10px] font-bold uppercase tracking-wider" style={{ color: PALETTE.textoApoio }}>Pede atenção</p>
-            {itens.length === 0 ? (
-              <p className="px-4 pb-3 text-xs" style={{ color: PALETTE.textoApoio }}>Tudo em dia. Nenhum prazo, tarefa ou cobrança pedindo atenção agora.</p>
+            {pendentes.length === 0 ? (
+              <p className="px-4 pb-3 text-xs" style={{ color: PALETTE.textoApoio }}>Tudo em dia. Nada novo pedindo atenção.</p>
             ) : (
               <ul>
-                {itens.map(i => {
+                {pendentes.map(i => {
                   const Icone = i.icone;
                   return (
-                    <li key={i.id}>
-                      <button type="button" onClick={() => { setAberto(false); onGo(i.go); }} className="w-full text-left px-4 py-2.5 flex gap-3 items-start hover:brightness-95 transition" style={{ backgroundColor: 'transparent' }}>
+                    <li key={i.id} className="flex items-start">
+                      <button type="button" onClick={() => { marcarLida(i); setAberto(false); onGo(i.go); }} className="flex-1 min-w-0 text-left pl-4 pr-2 py-2.5 flex gap-3 items-start hover:brightness-95 transition" style={{ backgroundColor: 'transparent' }}>
                         <span className="mt-0.5 shrink-0" style={{ color: cor(i.nivel) }}>{i.nivel === 'urgente' ? <AlertTriangle size={15} /> : <Icone size={15} />}</span>
                         <span className="min-w-0 flex-1">
                           <span className="block text-xs font-bold truncate">{i.titulo}</span>
@@ -157,6 +167,7 @@ export default function Notificacoes({ PALETTE, me, processes, deadlines, tasks,
                         </span>
                         <span className="text-[9px] font-bold uppercase shrink-0 mt-0.5" style={{ color: cor(i.nivel) }}>{rotulo(i.nivel)}</span>
                       </button>
+                      <button type="button" onClick={() => marcarLida(i)} aria-label={`Marcar como lida: ${i.titulo}`} title="Marcar como lida" className="mr-3 mt-2 p-1.5 rounded-lg border shrink-0 hover:opacity-70" style={{ borderColor: PALETTE.linhasBordas, color: PALETTE.textoApoio }}><Check size={13} /></button>
                     </li>
                   );
                 })}
@@ -172,12 +183,13 @@ export default function Notificacoes({ PALETTE, me, processes, deadlines, tasks,
             ) : (
               <ul className="pb-2">
                 {avisos.map(a => (
-                  <li key={a.id} className="px-4 py-2 flex gap-3 items-start">
+                  <li key={a.id} className="px-4 py-2 flex gap-3 items-start" style={{ opacity: a.lido ? 0.6 : 1 }}>
                     <span className="mt-0.5 shrink-0" style={{ color: PALETTE.valoresReceber }}><StickyNote size={14} /></span>
                     <span className="min-w-0 flex-1">
                       <span className="block text-xs">{a.texto}</span>
-                      <span className="block text-[10px]" style={{ color: PALETTE.textoApoio }}>{hora(a.em)}</span>
+                      <span className="block text-[10px]" style={{ color: PALETTE.textoApoio }}>{hora(a.em)}{a.lido ? ' · lida' : ''}</span>
                     </span>
+                    <button type="button" onClick={() => onRemoverAviso(a.id)} aria-label="Dispensar aviso" title="Dispensar" className="p-1 rounded-lg shrink-0 hover:opacity-70" style={{ color: PALETTE.textoApoio }}><X size={13} /></button>
                   </li>
                 ))}
               </ul>
