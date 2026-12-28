@@ -34,7 +34,8 @@ Serra/ES, [DATA].
 ____________________________________
 [NOME COMPLETO DO OUTORGANTE]
 
-Dra. Valeska Monteiro, OAB/ES 41.715
+VALESKA MONTEIRO
+OAB/ES 41.715
 (27) 99752-5314 | contato@valeskamonteiro.adv.br`;
 
 const HIPOSSUFICIENCIA = `DECLARAÇÃO DE HIPOSSUFICIÊNCIA
@@ -48,7 +49,8 @@ Serra/ES, [DATA].
 ____________________________________
 [NOME COMPLETO DO DECLARANTE]
 
-Dra. Valeska Monteiro, OAB/ES 41.715
+VALESKA MONTEIRO
+OAB/ES 41.715
 (27) 99752-5314 | contato@valeskamonteiro.adv.br`;
 
 const CONTRATO = `CONTRATO DE PRESTAÇÃO DE SERVIÇOS ADVOCATÍCIOS
@@ -135,7 +137,8 @@ ____________________________________
 [NOME COMPLETO DA CONTRATANTE]
 
 ____________________________________
-Valeska Monteiro da Cruz, OAB/ES 41.715`;
+VALESKA MONTEIRO
+OAB/ES 41.715`;
 
 const TRAB_INICIAL = `EXCELENTÍSSIMO(A) SENHOR(A) DOUTOR(A) JUIZ(A) DA [NÚMERO] VARA DO TRABALHO DE [CIDADE]/ES
 
@@ -178,7 +181,7 @@ Dá à causa o valor de R$ [VALOR DA CAUSA].
 Termos em que pede deferimento.
 Serra/ES, [DATA].
 
-Dra. Valeska Monteiro
+VALESKA MONTEIRO
 OAB/ES 41.715`;
 
 const FAMILIA_ALIMENTOS = `EXCELENTÍSSIMO(A) SENHOR(A) DOUTOR(A) JUIZ(A) DE DIREITO DA VARA DE FAMÍLIA DA COMARCA DE [CIDADE]/ES
@@ -219,7 +222,7 @@ Dá à causa o valor de R$ [12 x VALOR MENSAL PRETENDIDO].
 Termos em que pede deferimento.
 Serra/ES, [DATA].
 
-Dra. Valeska Monteiro
+VALESKA MONTEIRO
 OAB/ES 41.715`;
 
 const FAMILIA_DIVORCIO = `EXCELENTÍSSIMO(A) SENHOR(A) DOUTOR(A) JUIZ(A) DE DIREITO DA VARA DE FAMÍLIA DA COMARCA DE [CIDADE]/ES
@@ -269,7 +272,7 @@ Dá à causa o valor de R$ [VALOR].
 Termos em que pede deferimento.
 Serra/ES, [DATA].
 
-Dra. Valeska Monteiro
+VALESKA MONTEIRO
 OAB/ES 41.715`;
 
 const JEC_INICIAL = `EXCELENTÍSSIMO(A) SENHOR(A) DOUTOR(A) JUIZ(A) DE DIREITO DO JUIZADO ESPECIAL CÍVEL DA COMARCA DE [CIDADE]/ES
@@ -312,7 +315,7 @@ Dá à causa o valor de R$ [VALOR].
 Termos em que pede deferimento.
 Serra/ES, [DATA].
 
-Dra. Valeska Monteiro
+VALESKA MONTEIRO
 OAB/ES 41.715`;
 
 export const DEFAULT_TEMPLATES: OfficeTemplate[] = [
