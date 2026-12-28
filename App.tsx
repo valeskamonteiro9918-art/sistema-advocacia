@@ -6,6 +6,7 @@ import { supabase } from './supabaseClient';
 import { mergeDefaultTemplates, rememberRemovedDefault } from './defaultTemplates';
 import { downloadDocx, textToParagraphs } from './docx';
 import { teamOf, memberByEmail, RESPONSIBLE_OPTIONS, processResponsible } from './equipe';
+import Notificacoes, { Aviso } from './notificacoes';
 import MeuPainel, { EquipeResumo } from './painel';
 import PrazosView from './prazosView';
 import Tutorial from './tutorial';
@@ -417,7 +418,21 @@ export default function App() {
   const [dashView, setDashView] = useState<'meu' | 'escritorio'>('meu');
   const me = memberByEmail(team, session?.user?.email) || team.find(m => m.id === meChoice) || null;
   const chooseMe = (id: string) => { setMeChoice(id); try { localStorage.setItem('vm-me', id); } catch { /* sem armazenamento */ } };
-  const [moduleNotice, setModuleNotice] = useState('');
+  const [moduleNotice, setModuleNoticeRaw] = useState('');
+  const [avisos, setAvisos] = useState<Aviso[]>(() => { try { const v = JSON.parse(localStorage.getItem('vm-avisos') || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } });
+  const [avisoToast, setAvisoToast] = useState('');
+  const addAviso = (texto: string, unico = false) => {
+    setAvisos(prev => {
+      const agora = Date.now();
+      if (prev[0] && prev[0].texto === texto && agora - new Date(prev[0].em).getTime() < 60000) return prev;
+      if (unico && prev.some(a => a.texto === texto && agora - new Date(a.em).getTime() < 6 * 3600000)) return prev;
+      return [{ id: `av-${agora}`, texto, em: new Date(agora).toISOString(), lido: false }, ...prev].slice(0, 30);
+    });
+    setAvisoToast(texto);
+  };
+  const setModuleNotice = (texto: string) => { setModuleNoticeRaw(texto); if (texto) addAviso(texto); };
+  useEffect(() => { try { localStorage.setItem('vm-avisos', JSON.stringify(avisos)); } catch {} }, [avisos]);
+  useEffect(() => { if (!avisoToast) return; const t = window.setTimeout(() => setAvisoToast(''), 6000); return () => window.clearTimeout(t); }, [avisoToast]);
 
   // Parcelas e despesas pendentes vencidas passam sozinhas para "Atrasado".
   useEffect(() => {
@@ -777,6 +792,12 @@ export default function App() {
   const [sharedOfficeId, setSharedOfficeId] = useState<string | null>(null);
   const [cloudState, setCloudState] = useState<'local' | 'conectando' | 'ok' | 'salvando' | 'erro' | 'conflito' | 'semvinculo'>('local');
   const [persistenceStatus, setPersistenceStatus] = useState('Carregando dados...');
+  useEffect(() => {
+    if (cloudState === 'conflito') addAviso('Outra advogada salvou primeiro. Confira as alterações antes de continuar.', true);
+    else if (cloudState === 'erro') addAviso('Sem conexão com a nuvem. Suas alterações ficaram salvas neste aparelho.', true);
+    else if (cloudState === 'semvinculo') addAviso('Esta conta não está vinculada ao escritório.', true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cloudState]);
   const [lastSavedAt, setLastSavedAt] = useState('');
   const localSnapshotRef = useRef<any | null>(null);
   const cloudVersionRef = useRef<string | null>(null);
@@ -2333,6 +2354,20 @@ Você conferiu a publicação e confirma que deseja cadastrar essa data na Agend
             >
               {isMobile ? <MenuIcon size={16} /> : isSidebarCollapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
             </button>
+            <Notificacoes
+              PALETTE={PALETTE}
+              me={me}
+              processes={processes}
+              deadlines={deadlines}
+              tasks={tasks}
+              entries={financialEntries}
+              processMovements={processMovements}
+              drafts={Array.isArray(clientMessageDrafts) ? clientMessageDrafts : []}
+              avisos={avisos}
+              onMarcarLidos={() => setAvisos(prev => prev.some(a => !a.lido) ? prev.map(a => ({ ...a, lido: true })) : prev)}
+              onLimparAvisos={() => setAvisos([])}
+              onGo={(tab) => { setActiveTab(tab); setModuleNoticeRaw(''); if (tab === 'agenda') setAgendaSubTab('prazos'); }}
+            />
             <button
               type="button"
               onClick={toggleTheme}
@@ -2353,6 +2388,12 @@ Você conferiu a publicação e confirma que deseja cadastrar essa data na Agend
             </button>
           </div>
         </header>
+        {avisoToast && (
+          <div role="status" className="fixed top-[76px] right-4 left-4 sm:left-auto sm:w-[340px] z-50 p-3 rounded-xl border shadow-xl text-xs flex gap-2 items-start" style={{ backgroundColor: PALETTE.fundoCartoes, borderColor: PALETTE.linhasBordas, color: PALETTE.textoPrincipal }}>
+            <span className="flex-1">{avisoToast}</span>
+            <button type="button" onClick={() => setAvisoToast('')} aria-label="Fechar aviso" className="font-bold opacity-60 hover:opacity-100">×</button>
+          </div>
+        )}
 
         {(movCheck.running || movCheck.error || movNaoVerificados.length > 0 || movSemDados.length > 0 || movCheck.datajudErro) && (
           <div className="mx-6 mt-4 p-4 rounded-xl border text-xs space-y-1.5" style={{ backgroundColor: PALETTE.fundoCartoes, borderColor: PALETTE.linhasBordas, color: PALETTE.textoPrincipal }}>
@@ -2427,7 +2468,6 @@ Você conferiu a publicação e confirma que deseja cadastrar essa data na Agend
               ))}
             </div>
           )}
-          {moduleNotice && ['leads', 'crm', 'finances', 'documents', 'settings'].includes(activeTab) && <div role="status" className="mb-4 p-3 rounded-xl border text-xs" style={{ backgroundColor: PALETTE.fundoCartoes, borderColor: PALETTE.linhasBordas, color: PALETTE.valoresReceber }}>{moduleNotice}</div>}
           {activeTab === 'dashboard' && (
             <div className="flex flex-wrap items-center justify-between gap-2 mb-4" role="tablist" aria-label="Tipo de painel">
               <div className="flex gap-2">
