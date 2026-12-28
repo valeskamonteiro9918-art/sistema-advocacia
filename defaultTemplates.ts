@@ -3,6 +3,8 @@
 // dos clientes substituídos por campos [ENTRE COLCHETES] para preenchimento.
 // Revise sempre o conteúdo antes de protocolar ou enviar para assinatura.
 
+import { MODELOS_ANDAMENTO } from './modelosAndamentos';
+
 export type OfficeTemplate = { id: string; category: string; title: string; description: string; content: string };
 
 export const TEMPLATE_CATEGORIES = ['Documentos do dia a dia', 'Trabalhista', 'Família', 'Cível / JEC', 'Cível / Execução'];
@@ -320,7 +322,8 @@ export const DEFAULT_TEMPLATES: OfficeTemplate[] = [
   { id: 'default-trabalhista-inicial', category: 'Trabalhista', title: 'Reclamação Trabalhista (petição inicial)', description: 'Estrutura da inicial com justiça gratuita e pedidos liquidados (art. 840, §1º, da CLT).', content: TRAB_INICIAL },
   { id: 'default-familia-alimentos', category: 'Família', title: 'Ação de Alimentos com pedido provisório', description: 'Inicial de alimentos para filho menor, com alimentos provisórios (Lei 5.478/68).', content: FAMILIA_ALIMENTOS },
   { id: 'default-familia-divorcio', category: 'Família', title: 'Ação de Divórcio', description: 'Inicial de divórcio com guarda, alimentos e partilha opcionais.', content: FAMILIA_DIVORCIO },
-  { id: 'default-jec-inicial', category: 'Cível / JEC', title: 'Petição inicial no Juizado Especial Cível', description: 'Inicial consumerista (Lei 9.099/95 e CDC) com danos materiais e morais.', content: JEC_INICIAL }
+  { id: 'default-jec-inicial', category: 'Cível / JEC', title: 'Petição inicial no Juizado Especial Cível', description: 'Inicial consumerista (Lei 9.099/95 e CDC) com danos materiais e morais.', content: JEC_INICIAL },
+  ...MODELOS_ANDAMENTO
 ];
 
 const REMOVED_KEY = 'vm-removed-default-templates';
