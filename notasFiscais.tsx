@@ -13,7 +13,8 @@ const dateOf = (e: any) => e.paidAt || e.dueDate || String(e.createdAt || '').sl
 const MEMO = ['Alvará', 'Depósito judicial', 'Repasse ao cliente'];
 
 export const NF_PADRAO = {
-  cnpj: '',
+  cnpj: '70.611.310/0001-28',
+  razaoSocial: 'VALESKA MONTEIRO DA CRUZ 70611310',
   inicio: '2027-01-01',
   descricao: 'Serviços advocatícios prestados conforme contrato de honorários.',
   codigoLista: '17.14 (Advocacia)'
@@ -83,6 +84,7 @@ export default function NotasFiscais({ PALETTE, entries, setEntries, clients, of
   };
 
   const dadosDaNota = (e: any) => [
+    `Prestador: ${cfg.razaoSocial} · CNPJ ${cfg.cnpj}`,
     `Tomador (cliente): ${e.client || '—'}`,
     `CPF/CNPJ do tomador: ${documentoDe(e.client) || '[preencher]'}`,
     `Item da lista de serviços: ${cfg.codigoLista}`,
@@ -130,6 +132,9 @@ export default function NotasFiscais({ PALETTE, entries, setEntries, clients, of
           <div className="grid sm:grid-cols-2 gap-3">
             <label className="text-xs font-bold space-y-1 block" style={{ color: PALETTE.textoPrincipal }}>CNPJ do escritório
               <input value={cfg.cnpj} onChange={e => salvarConfig({ cnpj: e.target.value })} placeholder="00.000.000/0000-00" className={input} style={inputStyle} />
+            </label>
+            <label className="text-xs font-bold space-y-1 block" style={{ color: PALETTE.textoPrincipal }}>Nome no CNPJ
+              <input value={cfg.razaoSocial} onChange={e => salvarConfig({ razaoSocial: e.target.value })} className={input} style={inputStyle} />
             </label>
             <label className="text-xs font-bold space-y-1 block" style={{ color: PALETTE.textoPrincipal }}>Emitir notas dos recebimentos a partir de
               <input type="date" value={cfg.inicio} onChange={e => salvarConfig({ inicio: e.target.value || NF_PADRAO.inicio })} className={input} style={inputStyle} />
