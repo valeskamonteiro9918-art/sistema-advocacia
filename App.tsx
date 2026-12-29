@@ -2442,6 +2442,15 @@ Você conferiu a publicação e confirma que deseja cadastrar essa data na Agend
               processMovements={processMovements}
               drafts={Array.isArray(clientMessageDrafts) ? clientMessageDrafts : []}
               avisos={avisos}
+              lidas={officeSettings?.notifLidas?.[session?.user?.id || me?.id || 'eu'] || {}}
+              setLidas={(fn) => setOfficeSettings((prev: any) => {
+                const chaveUsuaria = session?.user?.id || me?.id || 'eu';
+                const atual = prev?.notifLidas?.[chaveUsuaria] || {};
+                const novo = fn(atual);
+                if (JSON.stringify(novo) === JSON.stringify(atual)) return prev;
+                const recentes = Object.fromEntries(Object.entries(novo).slice(-400));
+                return { ...prev, notifLidas: { ...(prev?.notifLidas || {}), [chaveUsuaria]: recentes } };
+              })}
               onMarcarLidos={() => setAvisos(prev => prev.some(a => !a.lido) ? prev.map(a => ({ ...a, lido: true })) : prev)}
               onLimparAvisos={() => setAvisos([])}
               onRemoverAviso={(id) => setAvisos(prev => prev.filter(a => a.id !== id))}

@@ -31,17 +31,27 @@ type Props = {
   processMovements: any[];
   drafts: any[];
   avisos: Aviso[];
+  lidas: Record<string, boolean>;
+  setLidas: (fn: (prev: Record<string, boolean>) => Record<string, boolean>) => void;
   onMarcarLidos: () => void;
   onLimparAvisos: () => void;
   onRemoverAviso: (id: string) => void;
   onAbrir: (alvo: Alvo) => void;
 };
 
-export default function Notificacoes({ PALETTE, me, processes, deadlines, tasks, entries, processMovements, drafts, avisos, onMarcarLidos, onLimparAvisos, onRemoverAviso, onAbrir }: Props) {
+export default function Notificacoes({ PALETTE, me, processes, deadlines, tasks, entries, processMovements, drafts, avisos, lidas, setLidas, onMarcarLidos, onLimparAvisos, onRemoverAviso, onAbrir }: Props) {
   const [aberto, setAberto] = useState(false);
   const caixa = useRef<HTMLDivElement>(null);
-  const [lidas, setLidas] = useState<Record<string, boolean>>(() => { try { const v = JSON.parse(localStorage.getItem('vm-notif-lidas') || '{}'); return v && typeof v === 'object' ? v : {}; } catch { return {}; } });
-  useEffect(() => { try { localStorage.setItem('vm-notif-lidas', JSON.stringify(lidas)); } catch {} }, [lidas]);
+  // As leituras ficam salvas junto com os dados do escritório (nuvem), por usuária:
+  // valem em qualquer navegador ou aparelho e sobrevivem a sair e entrar no sistema.
+  // Migra uma única vez o que estava salvo só neste navegador.
+  useEffect(() => {
+    try {
+      const antigo = JSON.parse(localStorage.getItem('vm-notif-lidas') || '{}');
+      if (antigo && typeof antigo === 'object' && Object.keys(antigo).length) setLidas(prev => ({ ...antigo, ...prev }));
+      localStorage.removeItem('vm-notif-lidas');
+    } catch { /* sem armazenamento */ }
+  }, []);
   // A chave inclui o nível: se um prazo "em breve" virar "hoje" ou "atrasado", ele volta a avisar.
   const chave = (i: { id: string; nivel: string }) => `${i.id}|${i.nivel}`;
 
@@ -81,12 +91,12 @@ export default function Notificacoes({ PALETTE, me, processes, deadlines, tasks,
 
     const nums = new Set(processes.map(p => digits(p.number)));
     const aRevisar = (drafts || []).filter(d => d.status === 'Aguardando sua revisão' && nums.has(digits(d.process)));
-    if (aRevisar.length) out.push({ id: 'msg', nivel: 'hoje', icone: MessageSquare, titulo: `${plural(aRevisar.length, 'mensagem', 'mensagens')} para cliente`, detalhe: `${aRevisar[0].client || 'Cliente'} · aguardando sua revisão`, alvo: { tipo: 'processo', tab: 'processes', processo: aRevisar[0].process, cliente: aRevisar[0].client } });
+    if (aRevisar.length) out.push({ id: `msg-${aRevisar.length}`, nivel: 'hoje', icone: MessageSquare, titulo: `${plural(aRevisar.length, 'mensagem', 'mensagens')} para cliente`, detalhe: `${aRevisar[0].client || 'Cliente'} · aguardando sua revisão`, alvo: { tipo: 'processo', tab: 'processes', processo: aRevisar[0].process, cliente: aRevisar[0].client } });
 
     (processMovements || [])
       .filter(m => m.date && dias(String(m.date).slice(0, 10)) >= -3 && dias(String(m.date).slice(0, 10)) <= 0 && nums.has(digits(m.process)))
       .slice(0, 5)
-      .forEach((m, i) => out.push({ id: `m-${i}-${m.process}`, nivel: 'info', icone: Activity, titulo: `Movimentação: ${String(m.title || 'nova movimentação').slice(0, 70)}`, detalhe: `${processes.find(p => digits(p.number) === digits(m.process))?.client || 'Processo'} · ${fmt(String(m.date).slice(0, 10))}`, alvo: { tipo: 'processo', tab: 'processes', processo: m.process } }));
+      .forEach((m, i) => out.push({ id: `m-${digits(m.process)}-${String(m.date).slice(0, 10)}-${String(m.title || '').slice(0, 24)}`, nivel: 'info', icone: Activity, titulo: `Movimentação: ${String(m.title || 'nova movimentação').slice(0, 70)}`, detalhe: `${processes.find(p => digits(p.number) === digits(m.process))?.client || 'Processo'} · ${fmt(String(m.date).slice(0, 10))}`, alvo: { tipo: 'processo', tab: 'processes', processo: m.process } }));
 
     const ordem = { urgente: 0, hoje: 1, breve: 2, info: 3 } as const;
     return out.sort((a, b) => ordem[a.nivel] - ordem[b.nivel]);
