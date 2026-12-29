@@ -31,6 +31,7 @@ import {
   ChevronRight,
   Pencil,
   MessageCircle,
+  Sparkles,
   Filter,
   X,
   Menu as MenuIcon,
@@ -1190,6 +1191,28 @@ export default function App() {
     const fin = financialEntries.filter((p: any) => mesmoNome(p.client, nome)).length;
     return { proc, prz, fin, total: proc + prz + fin };
   };
+  // Abre o Claude em outra aba. Com texto, a conversa já começa com a pergunta escrita.
+  // O nome do cliente NÃO vai no texto: ela decide o que acrescentar antes de enviar.
+  const abrirClaude = (texto?: string) => {
+    const url = texto ? `https://claude.ai/new?q=${encodeURIComponent(texto)}` : 'https://claude.ai/new';
+    window.open(url, '_blank', 'noopener,noreferrer');
+  };
+  const duvidaSobreProcesso = (proc: any) => {
+    const prazos = deadlines.filter((d: any) => mesmoNumero(d.process, proc.number) && !d.completed && d.status !== 'Finalizado' && d.dueDate).sort((a: any, b: any) => String(a.dueDate).localeCompare(String(b.dueDate)));
+    const prox = prazos[0];
+    const linhas = [
+      'Tenho uma dúvida sobre um processo do meu escritório.',
+      `Processo: ${proc.number}`,
+      proc.action ? `Ação: ${proc.action}` : '',
+      proc.court ? `Órgão: ${proc.court}` : '',
+      proc.status ? `Situação: ${proc.status}` : '',
+      prox ? `Próximo prazo: ${prox.title || 'prazo'} em ${String(prox.dueDate).slice(8, 10)}/${String(prox.dueDate).slice(5, 7)}/${String(prox.dueDate).slice(0, 4)}` : '',
+      '',
+      'Minha dúvida: '
+    ].filter((l, k, arr) => l !== '' || k === arr.length - 2);
+    abrirClaude(linhas.join('\n'));
+  };
+
   const resumoVinculosProcesso = (numero: string) => {
     const prz = deadlines.filter((p: any) => mesmoNumero(p.process, numero)).length;
     const tar = tasks.filter((p: any) => mesmoNumero(p.process, numero)).length;
@@ -2426,6 +2449,17 @@ Você conferiu a publicação e confirma que deseja cadastrar essa data na Agend
             />
             <button
               type="button"
+              onClick={() => abrirClaude()}
+              aria-label="Perguntar ao Claude"
+              title="Tirar uma dúvida com o Claude (abre em outra aba)"
+              className="px-3 py-2.5 rounded-xl border font-bold text-xs flex items-center gap-2 transition hover:brightness-105"
+              style={{ backgroundColor: PALETTE.fundoCartoes, borderColor: PALETTE.linhasBordas, color: PALETTE.textoPrincipal }}
+            >
+              <Sparkles size={15} style={{ color: PALETTE.dourado }} />
+              <span className="hidden sm:inline">Claude</span>
+            </button>
+            <button
+              type="button"
               onClick={toggleTheme}
               aria-label={isDarkMode ? 'Ativar modo claro' : 'Ativar modo escuro'}
               title={isDarkMode ? 'Ativar modo claro' : 'Ativar modo escuro'}
@@ -2968,6 +3002,9 @@ Você conferiu a publicação e confirma que deseja cadastrar essa data na Agend
                     <div className="space-y-1">
                       <div className="flex items-center gap-2">
                         <span className="font-mono text-xs font-bold" style={{ color: PALETTE.textoPrincipal }}>{proc.number}</span>
+                        <button type="button" onClick={() => duvidaSobreProcesso(proc)} className="p-1 hover:bg-black/5 rounded" title="Tirar dúvida sobre este processo com o Claude" aria-label="Tirar dúvida sobre este processo com o Claude">
+                          <Sparkles size={13} style={{ color: PALETTE.dourado }} />
+                        </button>
                         <button onClick={() => setEditingItem({ type: 'process', data: { ...proc } })} className="p-1 hover:bg-black/5 rounded" title="Editar processo">
                           <Pencil size={13} style={{ color: PALETTE.dourado }} />
                         </button>
